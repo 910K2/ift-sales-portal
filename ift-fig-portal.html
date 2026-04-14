@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>IFT / FIG Portal</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body,#root{height:100%;width:100%;}
+body{overflow:hidden;}
+select,input,textarea,button{font-family:inherit;}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#1e3a5f;border-radius:3px;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ── THEMES ─────────────────────────────────────────────────────────────────
+const THEMES = {
+  dark:{bg:"#070d14",surface:"#0a1628",surface2:"#0f1923",border:"#1e3a5f",border2:"#0f1923",
+    text:"#e2e8f0",textMuted:"#94a3b8",textDim:"#475569",textFaint:"#334155",inputBg:"#0f1923",headerBg:"#0a1628"},
+  light:{bg:"#f0f4f8",surface:"#ffffff",surface2:"#f8fafc",border:"#cbd5e1",border2:"#e2e8f0",
+    text:"#0f172a",textMuted:"#374151",textDim:"#64748b",textFaint:"#94a3b8",inputBg:"#f8fafc",headerBg:"#ffffff"},
+};
+
+// ── CONSTANTS ───────────────────────────────────────────────────────────────
+const DEAL_STAGES = ["Lead","POC","Pilot","Scaling","Mature"];
+const INDUSTRIES  = ["ETS","Logistics","Mining","RMC","Manufacturing","Other"];
+const REGIONS     = ["India","South Asia","Southeast Asia","Middle East","Europe","Other"];
+const STAGE_META  = {
+  Lead:{color:"#64748b",dim:"#1e2a3a"},POC:{color:"#f59e0b",dim:"#2a1f0d"},
+  Pilot:{color:"#3b82f6",dim:"#0d1f3a"},Scaling:{color:"#10b981",dim:"#0a2018"},Mature:{color:"#a855f7",dim:"#1a0f2a"},
+};
+const RELEVANCE_COLOR = {HIGH:"#10b981",MEDIUM:"#f59e0b",LOW:"#64748b"};
+
+const INITIAL_ACCOUNTS = [
+  {id:1,name:"Shell India Pvt Ltd",industry:"ETS",region:"India",owner:"Praveen",
+   contact:"Transport Head India & Operation Team",stage:"Scaling",
+   strategicNotes:"Large account — ETS entry point, then logistics expansion.",
+   sam:500,fleetType:"Bus / TT / Innova",annualGrowth:8,replacementCycle:5,
+   installedBase:145,currentOrder:54,targetQty:355,hwAsp:0,saasPerUnit:3850,
+   expansionPlan:[{phase:"Phase 1",timeline:"Q2-2026",qty:54},{phase:"Phase 2",timeline:"Q3-2026",qty:50},{phase:"Phase 3",timeline:"Q3-2027",qty:251}],
+   solutions:[{solution:"Video Telematics",status:"Installed",nextStep:"Expand to logistics fleet"},{solution:"Driver Behaviour",status:"Proposed",nextStep:"POC sign-off pending"}],
+   milestones:[{date:"2026-06-30",label:"Phase 1 delivery (54 units)"},{date:"2026-09-30",label:"Phase 2 kick-off"}]},
+  {id:2,name:"Nokia India",industry:"ETS",region:"India",owner:"Praveen",
+   contact:"Head Safety and Operation",stage:"Pilot",
+   strategicNotes:"Safety-first account. POC complete, expanding fleet coverage.",
+   sam:300,fleetType:"Long Truck",annualGrowth:8,replacementCycle:6,
+   installedBase:25,currentOrder:50,targetQty:275,hwAsp:0,saasPerUnit:24000,
+   expansionPlan:[{phase:"Phase 1",timeline:"0-6 months",qty:50},{phase:"Phase 2",timeline:"6-12 months",qty:100},{phase:"Phase 3",timeline:"12-24 months",qty:150}],
+   solutions:[{solution:"MDVR",status:"Installed",nextStep:"Win remaining 30 units"}],
+   milestones:[{date:"2026-05-31",label:"Pilot sign-off"},{date:"2026-08-31",label:"Scale PO"}]},
+  {id:3,name:"Transystem International",industry:"Logistics",region:"India",owner:"Praveen",
+   contact:"Safety Team & VP & MD",stage:"POC",
+   strategicNotes:"Japanese client. POC done. Procurement starts mid-2026.",
+   sam:500,fleetType:"Long Truck",annualGrowth:8,replacementCycle:6,
+   installedBase:0,currentOrder:100,targetQty:500,hwAsp:40000,saasPerUnit:16800,
+   expansionPlan:[{phase:"Phase 1",timeline:"0-12 months",qty:50},{phase:"Phase 2",timeline:"12-24 months",qty:200},{phase:"Phase 3",timeline:"24-36 months",qty:250}],
+   solutions:[{solution:"MDVR + Geofence Voice",status:"Proposed",nextStep:"Procurement negotiation"}],
+   milestones:[{date:"2026-07-15",label:"Procurement start"},{date:"2026-10-01",label:"Phase 1 deployment"}]},
+  {id:4,name:"New Cold Logistics",industry:"Logistics",region:"India",owner:"Praveen",
+   contact:"Product Manager",stage:"POC",
+   strategicNotes:"End-to-end cold chain visibility and compliance.",
+   sam:250,fleetType:"Trucks",annualGrowth:15,replacementCycle:5,
+   installedBase:0,currentOrder:100,targetQty:250,hwAsp:65000,saasPerUnit:18000,
+   expansionPlan:[{phase:"Phase 1",timeline:"0-3 months",qty:50},{phase:"Phase 2",timeline:"3-12 months",qty:50},{phase:"Phase 3",timeline:"12-24 months",qty:150}],
+   solutions:[{solution:"Cold Chain Telematics",status:"Proposed",nextStep:"POC results review"}],
+   milestones:[{date:"2026-06-15",label:"POC results review"},{date:"2026-09-01",label:"Full rollout PO"}]},
+  {id:5,name:"Volvo Eicher",industry:"RMC",region:"India",owner:"Praveen",
+   contact:"Product Team",stage:"Lead",
+   strategicNotes:"Deep engineering: drum rotation + water flow sensors for RMC.",
+   sam:240,fleetType:"RMX Trucks",annualGrowth:8,replacementCycle:5,
+   installedBase:0,currentOrder:25,targetQty:240,hwAsp:32000,saasPerUnit:3600,
+   expansionPlan:[{phase:"Phase 1",timeline:"0-12 months",qty:25},{phase:"Phase 2",timeline:"12-24 months",qty:100},{phase:"Phase 3",timeline:"24-36 months",qty:115}],
+   solutions:[],milestones:[{date:"2026-08-01",label:"First meeting / demo"}]},
+];
+
+const INTEL_DATA = {
+  drone:{label:"Drone / UAV",icon:"✈",color:"#3b82f6",
+    summary:"India drone market: $470M (2025) → $1.39B (2030), CAGR 24.4%.",
+    refreshNote:"MarketsandMarkets, IMARC Group — reload page to refresh",
+    articles:[
+      {title:"India UAV Market at Inflection Point — CAGR 24.4% to 2030",source:"MarketsandMarkets",date:"Dec 2025",relevance:"HIGH",
+       tags:["Market Size","India Entry"],
+       summary:"Civil & commercial segment leads. Key local players: ideaForge, Garuda Aerospace, Tata Advanced Systems. PLI scheme driving indigenous manufacturing. BVLOS delivery and inspection tech attracting VC.",
+       insight:"FIG drone-related automation equipment can target component supply and AI-guided navigation systems for greenfield defense and logistics drone fabs.",
+       url:"https://www.marketsandmarketsblog.com/indias-drone-uav-market-accelerating-innovation-adoption-and-industrial-transformation.html"},
+      {title:"AI-Integrated Drones Transform India Infrastructure Inspection",source:"IMARC Group",date:"2025",relevance:"MEDIUM",
+       tags:["AI","Infrastructure","Logistics"],
+       summary:"BMRCL (Bengaluru Metro) deploying AI+drones for viaduct inspection. Agriculture, cold chain, logistics key verticals. Real-time analytics + autonomous obstacle avoidance now standard.",
+       insight:"Fleet operators like Shell, Nokia, Transystem are natural targets for drone-based yard monitoring — cross-sell with telematics.",
+       url:"https://www.imarcgroup.com/india-drones-market"},
+    ]},
+  agv:{label:"AGV / Warehouse Automation",icon:"🤖",color:"#10b981",
+    summary:"Global AGV market: $2.68B (2025) → $4.72B (2032), CAGR 8.7%. Japan leads AI-driven AGV.",
+    refreshNote:"MarketsandMarkets, Future Market Insights, SEMI.org — reload page to refresh",
+    articles:[
+      {title:"India Warehouse Automation: AGV/AMR Hardware Holds 49% Share",source:"IMARC Group / OpenPR",date:"Apr 2026",relevance:"HIGH",
+       tags:["India Market","AGV","AMR","Logistics"],
+       summary:"India warehouse automation expanding to Tier II/III cities via MMLPs and Dedicated Freight Corridors. Cold chain + dark warehouse models maturing. SMBs entering as robotics costs fall.",
+       insight:"New Cold Logistics is a direct target. Cold chain automation + AGV = bundled opportunity. Transystem and Shell logistics yards also addressable.",
+       url:"https://www.openpr.com/news/4455860/india-warehouse-automation-market-size-trends-and-forecast"},
+      {title:"Japanese Companies Lead AI-Driven AGV Development Globally",source:"Future Market Insights",date:"Feb 2026",relevance:"HIGH",
+       tags:["Japan","AGV","AI","Smart Factory"],
+       summary:"Japan's aging workforce accelerating AGV adoption. Daifuku showcased next-gen laser-guided AGVs at ProMat 2025. VDA 5050 enabling plug-and-play multi-vendor fleets. RaaS democratizing mid-market.",
+       insight:"FIG AGV product lines have strong India timing: freight corridors going live, cold chain scaling, PLI incentives favor Japan tech + local JV.",
+       url:"https://www.futuremarketinsights.com/reports/automated-guided-vehicles-market"},
+      {title:"Semiconductor OSAT: AGV Automation Challenges and Opportunity",source:"SEMI.org",date:"2025",relevance:"MEDIUM",
+       tags:["Semiconductor","Backend","OSAT","AGV"],
+       summary:"SEMI standards need OSAT adaptation. Applied Materials retrofitting die-attach machines for AGV. India's greenfield OSAT builds (Tata, Micron Sanand) offer clean-slate automation from Day 1.",
+       insight:"Greenfield OSAT fabs in India = ideal entry for Japanese automation equipment with no legacy retrofit constraints.",
+       url:"https://www.semi.org/en/blogs/technology-trends/automated-material-handling-for-semiconductor-assembly-and-test"},
+    ]},
+  semiconductor:{label:"Semiconductor Backend",icon:"⚡",color:"#a855f7",
+    summary:"India OSAT emerging. Tata Electronics, Micron (Sanand), CG Power under construction. Japan-India semiconductor collaboration active.",
+    refreshNote:"India-Japan Strategic Partnership reports, Robotics & Automation News — reload to refresh",
+    articles:[
+      {title:"India-Japan Semiconductor Supply Chain Collaboration 2026",source:"India-Japan Strategic Partnership",date:"Mar 2026",relevance:"HIGH",
+       tags:["Japan-India","Semiconductor","Supply Chain"],
+       summary:"2025 summit set JPY 10 trillion ($62.6B) private investment target. Semiconductor design + AI as priority sectors. 500,000 personnel exchange over 5 years.",
+       insight:"FIG in India semiconductor space has diplomatic tailwind. Japanese equipment makers qualify as 'trusted partner' — procurement advantage over Chinese competitors.",
+       url:"https://www.e-j.org.in/post/india-japan-strategic-and-global-partnership-2026"},
+      {title:"Cleanroom Robotics: ±0.035mm Precision for Electronics Manufacturing",source:"Robotics & Automation News",date:"Nov 2025",relevance:"MEDIUM",
+       tags:["Cleanroom","Precision","Electronics","AGV"],
+       summary:"ABB spinning off robotics by Q2 2026. Cleanroom AGVs standard in wafer handling. AI vision enabling 7,200 units/hour at ±0.035mm. Samsung, TSMC deploying cleanroom AGVs.",
+       insight:"Japan's precision manufacturing expertise applies directly to India's greenfield OSAT fabs. Early partnership with Tata Electronics = anchor reference customer.",
+       url:"https://roboticsandautomationnews.com/2025/11/06/how-robotics-is-powering-the-next-wave-of-global-electronics-manufacturing/96333/"},
+    ]},
+  geopolitical:{label:"Geopolitical & Infrastructure",icon:"🌏",color:"#f59e0b",
+    summary:"Japan-India JPY 10T investment target. JICA $23.5B to India Metro. India CapEx ₹11.1T. Indus Waters Treaty suspended Apr 2025.",
+    refreshNote:"Japan MoFA, IBEF, India Water Portal, IIMB — reload page to refresh",
+    articles:[
+      {title:"Japan-India $62.6B Investment Target — Semiconductor, EV, Infrastructure",source:"Japan MoFA / Discovery Alert",date:"Apr 2026",relevance:"HIGH",
+       tags:["Japan FDI","India","Strategic Partnership"],
+       summary:"Aug 2025 summit formalized JPY 10 trillion over a decade. $600M India-Japan green fund. EV battery lithium refinery in India. Japan investment facilitation center at MoFA. India approaching economic parity with Japan by 2026.",
+       insight:"Japanese companies entering India now benefit from dedicated government facilitation. FIG should register with JETRO/Japan MoFA India desk — accelerates PLI access.",
+       url:"https://discoveryalert.com.au/japan-investment-india-2026-economic-cooperation/"},
+      {title:"India Infrastructure CapEx Revolution — Freight Corridors & Expressways",source:"IBEF / Whalesbook",date:"Dec 2025",relevance:"HIGH",
+       tags:["Roads","Freight Corridors","MMLPs","Logistics"],
+       summary:"India CapEx tripled to ₹11.1 trillion FY25. NHAI awarded 45,000+ km highways. WDFC operational. MMLPs expanding to Tier II/III. Logistics market: $317B (2024) → $484B (2029).",
+       insight:"DFC route logistics hubs = prime AGV deployment zones. WDFC corridor (Gujarat-Delhi) is FIG's primary geography for warehouse automation.",
+       url:"https://whalesbook.com/news/English/industrial-goodsservices/Indias-Infrastructure-Revolution-Budget-2026-Unlocks-Massive-Growth-and-Private-Investment/6949e5f3f0e07fab8a7cebcc"},
+      {title:"India Indus Waters Treaty Suspended — Water Infrastructure & Risk",source:"India Water Portal",date:"Jun 2025",relevance:"MEDIUM",
+       tags:["Water","Geopolitical Risk","Infrastructure"],
+       summary:"India suspended Indus Waters Treaty (Apr 2025). 113-km canal project underway. Punjab-Haryana disputes ongoing. Power-water interdependency a systemic risk for manufacturing.",
+       insight:"For IFT accounts in NW India, monitor water/power grid disruptions. Cold chain ops (New Cold Logistics) particularly sensitive.",
+       url:"https://www.indiawaterportal.org/environment/global-risks-report-2026-what-climate-conflict-and-economy-mean-for-water-and-environment"},
+      {title:"JICA Commits $23.5B to India Metro — ETS Fleet Growth Accelerates",source:"IIMB Kizuna Sabha",date:"Sep 2025",relevance:"MEDIUM",
+       tags:["JICA","Metro","Urban Mobility","ETS"],
+       summary:"JICA primary funder for Delhi, Bengaluru, Chennai, Mumbai, Kolkata, Ahmedabad Metros — JPY 3.7 trillion committed. Bullet train (MAHSR) operational by 2026-27.",
+       insight:"Metro expansion = ETS fleet growth for shuttle/feeder operators. Nokia, Shell ETS accounts in Bengaluru/Delhi directly benefit.",
+       url:"https://www.iimb.ac.in/kizuna-sabha/financing-future.php"},
+    ]},
+};
+
+// ── HELPERS ─────────────────────────────────────────────────────────────────
+function fmt(n){
+  if(!n||isNaN(n))return"—";
+  if(n>=10000000)return`₹${(n/10000000).toFixed(1)}Cr`;
+  if(n>=100000)return`₹${(n/100000).toFixed(1)}L`;
+  if(n>=1000)return`₹${(n/1000).toFixed(0)}K`;
+  return`₹${n.toLocaleString()}`;
+}
+function pct(a,b){return b>0?Math.round((a/b)*100):0;}
+function calcUpside(acc){
+  const r=Math.max(0,(acc.sam||0)-(acc.installedBase||0));
+  return{remaining:r,hwUpside:r*(acc.hwAsp||0),saasUpside:r*(acc.saasPerUnit||0),total:r*(acc.hwAsp||0)+r*(acc.saasPerUnit||0)};
+}
+function daysUntil(d){return Math.ceil((new Date(d)-new Date())/86400000);}
+function penLabel(p){return p<10?{label:"Low",color:"#ef4444"}:p<50?{label:"Medium",color:"#f59e0b"}:{label:"High",color:"#10b981"};}
+function s(obj){return Object.entries(obj).map(([k,v])=>`${k}:${v}`).join(";");}
+
+// ── INLINE EDIT ─────────────────────────────────────────────────────────────
+function InlineEdit({value,type="number",onSave,color,T}){
+  const[editing,setEditing]=useState(false);
+  const[draft,setDraft]=useState(value);
+  const ref=useRef();
+  useEffect(()=>{if(editing)ref.current&&ref.current.select();},[editing]);
+  const commit=()=>{setEditing(false);onSave(type==="number"?Number(draft)||0:draft);};
+  const cancel=()=>{setEditing(false);setDraft(value);};
+  if(editing)return(
+    <input ref={ref} autoFocus type={type} value={draft}
+      onChange={e=>setDraft(e.target.value)} onBlur={commit}
+      onKeyDown={e=>{if(e.key==="Enter")commit();if(e.key==="Escape")cancel();}}
+      style={{width:type==="number"?88:140,background:"#1e3a5f",border:"1px solid #3b82f6",
+        borderRadius:5,padding:"2px 7px",color:"#e2e8f0",fontSize:13,fontFamily:"monospace",outline:"none"}}/>
+  );
+  return(
+    <span title="Click to edit" onClick={()=>{setDraft(value);setEditing(true);}}
+      style={{cursor:"text",borderBottom:`1px dashed ${T.border}`,paddingBottom:1,
+        color:color||T.text,fontFamily:"monospace",fontSize:13}}>
+      {typeof value==="number"?value.toLocaleString():value}
+      <span style={{color:T.textFaint,fontSize:10,marginLeft:3}}>✎</span>
+    </span>
+  );
+}
+
+// ── LIVE KPI BAR ─────────────────────────────────────────────────────────────
+function LiveKPIBar({accounts,T}){
+  const totalSAM=accounts.reduce((s,a)=>s+(a.sam||0),0);
+  const totalIns=accounts.reduce((s,a)=>s+(a.installedBase||0),0);
+  const totalUp=accounts.reduce((s,a)=>s+calcUpside(a).total,0);
+  const totalSaaS=accounts.reduce((s,a)=>s+calcUpside(a).saasUpside,0);
+  const totalHW=accounts.reduce((s,a)=>s+calcUpside(a).hwUpside,0);
+  const overPen=pct(totalIns,totalSAM);
+  const upcoming=accounts.flatMap(a=>(a.milestones||[]).map(m=>({...m,days:daysUntil(m.date)})))
+    .filter(m=>m.days>=0&&m.days<=60).sort((a,b)=>a.days-b.days);
+  const kpis=[
+    {label:"Total SAM",value:`${totalSAM} units`,color:"#3b82f6"},
+    {label:"Installed",value:`${totalIns}`,color:"#10b981"},
+    {label:"Overall Pen.",value:`${overPen}%`,color:penLabel(overPen).color},
+    {label:"HW Upside",value:fmt(totalHW),color:"#10b981"},
+    {label:"SaaS Upside",value:fmt(totalSaaS),color:"#6366f1"},
+    {label:"Total Upside",value:fmt(totalUp),color:"#f59e0b"},
+    {label:"Accounts",value:accounts.length,color:T.textMuted},
+  ];
+  return(
+    <div style={{background:T.surface,borderBottom:`1px solid ${T.border}`,padding:"9px 20px",flexShrink:0}}>
+      <div style={{display:"flex",gap:20,alignItems:"center",flexWrap:"wrap"}}>
+        {kpis.map(({label,value,color})=>(
+          <div key={label}>
+            <div style={{color:T.textFaint,fontSize:9,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:1}}>{label}</div>
+            <div style={{color,fontWeight:800,fontSize:14,fontFamily:"monospace",transition:"all 0.3s"}}>{value}</div>
+          </div>
+        ))}
+        {upcoming.length>0&&(
+          <div style={{marginLeft:"auto",display:"flex",gap:7,alignItems:"center"}}>
+            <span style={{color:"#f59e0b",fontSize:11}}>⏰</span>
+            {upcoming.slice(0,2).map((m,i)=>(
+              <span key={i} style={{background:"#f59e0b22",border:"1px solid #f59e0b44",borderRadius:5,padding:"2px 8px",fontSize:10,color:"#f59e0b"}}>
+                {m.label} · {m.days}d
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── SIDE CARD ────────────────────────────────────────────────────────────────
+function SideCard({acc,selected,onClick,T}){
+  const sm=STAGE_META[acc.stage]||STAGE_META.Lead;
+  const upside=calcUpside(acc);
+  const curPen=pct(acc.installedBase,acc.sam);
+  const ps=penLabel(curPen);
+  const urgent=(acc.milestones||[]).some(m=>{const d=daysUntil(m.date);return d>=0&&d<14;});
+  return(
+    <div onClick={onClick}
+      style={{background:selected?T.surface2:T.surface,border:`1px solid ${selected?sm.color+"66":T.border}`,
+        borderLeft:`3px solid ${sm.color}`,borderRadius:10,padding:"12px 13px",cursor:"pointer",marginBottom:9,
+        transition:"all 0.15s",position:"relative"}}>
+      {urgent&&<div style={{position:"absolute",top:8,right:8,width:8,height:8,borderRadius:"50%",background:"#f59e0b"}}/>}
+      <div style={{color:T.text,fontWeight:700,fontSize:13,marginBottom:2}}>{acc.name}</div>
+      <div style={{color:T.textDim,fontSize:10,marginBottom:8}}>{acc.industry} · {acc.region}</div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:5,marginBottom:8}}>
+        <div style={{background:T.bg,borderRadius:5,padding:"4px 8px"}}>
+          <div style={{color:T.textFaint,fontSize:9}}>PEN</div>
+          <div style={{color:ps.color,fontWeight:700,fontSize:12,fontFamily:"monospace"}}>{curPen}%</div>
+        </div>
+        <div style={{background:T.bg,borderRadius:5,padding:"4px 8px"}}>
+          <div style={{color:T.textFaint,fontSize:9}}>UPSIDE</div>
+          <div style={{color:"#f59e0b",fontWeight:700,fontSize:12,fontFamily:"monospace"}}>{fmt(upside.total)}</div>
+        </div>
+      </div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <span style={{background:sm.color+"22",color:sm.color,borderRadius:5,padding:"2px 8px",fontSize:10,fontWeight:700}}>{acc.stage}</span>
+        <span style={{color:T.textFaint,fontSize:10}}>{acc.sam||0} units SAM</span>
+      </div>
+    </div>
+  );
+}
+
+// ── AI ADVISOR ───────────────────────────────────────────────────────────────
+function AIAdvisor({account,T}){
+  const[mode,setMode]=useState("strategy");
+  const[loading,setLoading]=useState(false);
+  const[response,setResponse]=useState("");
+  const upside=calcUpside(account);
+  const curPen=pct(account.installedBase,account.sam);
+  const prompts={
+    strategy:`You are an expert B2B sales strategist for fleet telematics/IoT in India.\nAccount: ${account.name} (${account.industry}, ${account.region}) Stage: ${account.stage}\nSAM:${account.sam} Installed:${account.installedBase} Pen:${curPen}% Upside:${fmt(upside.total)}\nNotes: ${account.strategicNotes}\nGive 3 specific actionable tactics for next 90 days. Numbered, each under 60 words.`,
+    alert:`Sales ops AI. Flag risks and urgent actions.\n${account.name} Stage:${account.stage} Pen:${curPen}% Upside:${fmt(upside.total)}\nMilestones:${(account.milestones||[]).map(m=>`${m.label}(${m.date},${daysUntil(m.date)}d)`).join(";")}\nList up to 4 alerts (⚠️) then 1 immediate action (✅). Under 200 words.`,
+    news:`Market intelligence analyst for Indian fleet/logistics/telematics.\nFor "${account.name}" (${account.industry},${account.region}):\n1. Top 2-3 current market trends relevant to selling fleet telematics\n2. Regulatory/policy changes (AIS-140, CMVR, road safety)\n3. Competitive dynamics\nUnder 250 words.`,
+  };
+  const modeLabels={strategy:"🎯 Strategy",alert:"⚠️ Alerts",news:"📰 Market Intel"};
+  const modeColors={strategy:"#3b82f6",alert:"#f59e0b",news:"#10b981"};
+  const ask=async()=>{
+    setLoading(true);setResponse("");
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,
+          messages:[{role:"user",content:prompts[mode]}]})});
+      const data=await res.json();
+      setResponse(data.content?.map(b=>b.text||"").join("\n")||"No response");
+    }catch(e){setResponse("Error: "+e.message);}
+    setLoading(false);
+  };
+  return(
+    <div style={{background:T.bg,border:`1px solid ${T.border}`,borderRadius:12,padding:"16px 18px"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+        <div style={{color:T.text,fontWeight:700,fontSize:13}}>AI Advisor — {account.name}</div>
+        <div style={{display:"flex",gap:5}}>
+          {Object.entries(modeLabels).map(([k,v])=>(
+            <button key={k} onClick={()=>{setMode(k);setResponse("");}}
+              style={{padding:"4px 11px",borderRadius:6,border:`1px solid ${mode===k?modeColors[k]:T.border}`,
+                background:mode===k?modeColors[k]+"22":"transparent",color:mode===k?modeColors[k]:T.textDim,
+                fontSize:11,fontWeight:600,cursor:"pointer"}}>{v}</button>
+          ))}
+        </div>
+      </div>
+      <button onClick={ask} disabled={loading}
+        style={{width:"100%",padding:"9px",
+          background:loading?"transparent":`linear-gradient(135deg,${modeColors[mode]},#6366f1)`,
+          border:`1px solid ${loading?T.border:"transparent"}`,borderRadius:8,
+          color:loading?T.textDim:"white",fontSize:13,fontWeight:700,cursor:loading?"not-allowed":"pointer",marginBottom:10}}>
+        {loading?"Thinking…":`Ask AI — ${modeLabels[mode]}`}
+      </button>
+      {response&&(
+        <div style={{background:T.surface,border:`1px solid ${T.border}`,borderRadius:8,padding:"13px 15px",
+          color:T.textMuted,fontSize:13,lineHeight:1.8,whiteSpace:"pre-wrap"}}>{response}</div>
+      )}
+    </div>
+  );
+}
+
+// ── ACCOUNT DETAIL ────────────────────────────────────────────────────────────
+function AccountDetail({acc,onUpdate,T}){
+  const upside=calcUpside(acc);
+  const curPen=pct(acc.installedBase,acc.sam);
+  const dealPen=pct(acc.targetQty,acc.sam);
+  const sm=STAGE_META[acc.stage]||STAGE_META.Lead;
+  const[tab,setTab]=useState("overview");
+  const set=(field,val)=>onUpdate({...acc,[field]:val});
+
+  const TabBtn=({t,label})=>(
+    <button onClick={()=>setTab(t)}
+      style={{padding:"6px 13px",borderRadius:6,border:"none",cursor:"pointer",fontSize:12,fontWeight:600,
+        background:tab===t?sm.color+"22":"transparent",color:tab===t?sm.color:T.textDim}}>
+      {label}
+    </button>
+  );
+  const KCard=({label,value,color})=>(
+    <div style={{background:T.surface,border:`1px solid ${T.border}`,borderRadius:10,padding:"11px 13px"}}>
+      <div style={{color:T.textFaint,fontSize:10,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:3}}>{label}</div>
+      <div style={{color,fontWeight:800,fontSize:15,fontFamily:"monospace",transition:"all 0.3s"}}>{value}</div>
+    </div>
+  );
+  const FCard=({label,field,color})=>(
+    <div style={{background:T.surface,border:`1px solid ${T.border}`,borderRadius:10,padding:"10px 13px"}}>
+      <div style={{color:T.textFaint,fontSize:10,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}}>{label}</div>
+      <InlineEdit value={acc[field]||0} onSave={v=>set(field,v)} color={color} T={T}/>
+    </div>
+  );
+
+  return(
+    <div style={{padding:"18px 22px",overflowY:"auto",flex:1}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:14}}>
+        <div>
+          <h2 style={{color:T.text,fontSize:19,fontWeight:700,margin:0,marginBottom:2}}>{acc.name}</h2>
+          <div style={{color:T.textDim,fontSize:12}}>{acc.industry} · {acc.region} · {acc.owner}</div>
+        </div>
+        <select value={acc.stage} onChange={e=>set("stage",e.target.value)}
+          style={{background:T.surface2,border:`1px solid ${sm.color}`,borderRadius:8,color:sm.color,
+            padding:"6px 12px",fontSize:12,fontWeight:700,cursor:"pointer",outline:"none"}}>
+          {DEAL_STAGES.map(s=><option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+
+      <div style={{display:"flex",gap:4,marginBottom:14,borderBottom:`1px solid ${T.border2}`,paddingBottom:8}}>
+        <TabBtn t="overview" label="📊 Live KPIs"/>
+        <TabBtn t="edit" label="✏️ Edit"/>
+        <TabBtn t="expansion" label="📈 Expansion"/>
+        <TabBtn t="milestones" label="📅 Milestones"/>
+        <TabBtn t="ai" label="🤖 AI Advisor"/>
+      </div>
+
+      {tab==="overview"&&(
+        <>
+          {acc.strategicNotes&&(
+            <div style={{background:T.surface2,border:`1px solid ${T.border}`,borderRadius:9,padding:"11px 14px",
+              marginBottom:14,color:T.textMuted,fontSize:13,lineHeight:1.6}}>{acc.strategicNotes}</div>
+          )}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:9,marginBottom:12}}>
+            <KCard label="SAM (Fleet)" value={`${acc.sam||0} units`} color={T.text}/>
+            <KCard label="Installed Base" value={`${acc.installedBase||0}`} color="#3b82f6"/>
+            <KCard label="Current Pen." value={`${curPen}%`} color={penLabel(curPen).color}/>
+            <KCard label="Deal Pen." value={`${dealPen}%`} color="#f59e0b"/>
+            <KCard label="Remaining Fleet" value={`${upside.remaining} units`} color={T.textMuted}/>
+            <KCard label="Forecast" value={acc.sam?"✅ OK":"⚠️ Missing SAM"} color={acc.sam?"#10b981":"#ef4444"}/>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:9,marginBottom:14}}>
+            {[{label:"HW Upside",value:fmt(upside.hwUpside),color:"#10b981"},
+              {label:"SaaS Upside",value:fmt(upside.saasUpside),color:"#6366f1"},
+              {label:"Total Upside",value:fmt(upside.total),color:"#f59e0b"}].map(({label,value,color})=>(
+              <div key={label} style={{background:T.surface,border:`1px solid ${color}33`,borderRadius:10,padding:"13px 15px"}}>
+                <div style={{color:T.textDim,fontSize:11,marginBottom:5}}>{label}</div>
+                <div style={{color,fontWeight:800,fontSize:19,fontFamily:"monospace",transition:"all 0.3s"}}>{value}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{background:T.surface,border:`1px solid ${T.border}`,borderRadius:10,padding:"13px 15px"}}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:7}}>
+              <span style={{color:T.textDim,fontSize:11,textTransform:"uppercase",letterSpacing:"0.05em"}}>Fleet penetration</span>
+              <span style={{color:T.textMuted,fontSize:12}}>{acc.installedBase||0} / {acc.sam||0} units</span>
+            </div>
+            <div style={{height:7,background:T.bg,borderRadius:4,overflow:"hidden"}}>
+              <div style={{height:"100%",width:`${Math.min(curPen,100)}%`,
+                background:"linear-gradient(90deg,#3b82f6,#6366f1)",borderRadius:4,transition:"width 0.4s"}}/>
+            </div>
+          </div>
+        </>
+      )}
+
+      {tab==="edit"&&(
+        <div>
+          <div style={{color:T.textDim,fontSize:12,marginBottom:12,padding:"8px 12px",background:T.surface2,borderRadius:8}}>
+            ✎ Click any value to edit inline — KPIs update instantly.
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:9}}>
+            <FCard label="SAM" field="sam" color="#3b82f6"/>
+            <FCard label="Installed Base" field="installedBase" color="#10b981"/>
+            <FCard label="Current Order" field="currentOrder" color={T.textMuted}/>
+            <FCard label="Target Qty" field="targetQty" color="#f59e0b"/>
+            <FCard label="HW ASP / Unit (₹)" field="hwAsp" color="#10b981"/>
+            <FCard label="Annual SaaS / Unit (₹)" field="saasPerUnit" color="#6366f1"/>
+            <FCard label="Fleet Growth %" field="annualGrowth" color={T.textMuted}/>
+            <FCard label="Replacement Cycle (yrs)" field="replacementCycle" color={T.textMuted}/>
+          </div>
+          <div style={{marginTop:13}}>
+            <div style={{color:T.textFaint,fontSize:10,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:6}}>Stage</div>
+            <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+              {DEAL_STAGES.map(st=>{const sm2=STAGE_META[st];return(
+                <button key={st} onClick={()=>set("stage",st)}
+                  style={{padding:"6px 14px",borderRadius:7,border:`1px solid ${acc.stage===st?sm2.color:T.border}`,
+                    background:acc.stage===st?sm2.color+"22":"transparent",color:acc.stage===st?sm2.color:T.textDim,
+                    fontSize:12,fontWeight:600,cursor:"pointer"}}>{st}</button>
+              );})}
+            </div>
+          </div>
+          <div style={{marginTop:13}}>
+            <div style={{color:T.textFaint,fontSize:10,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:5}}>Strategic Notes</div>
+            <textarea value={acc.strategicNotes||""} onChange={e=>set("strategicNotes",e.target.value)} rows={3}
+              style={{width:"100%",background:T.inputBg,border:`1px solid ${T.border}`,borderRadius:8,
+                padding:"9px 12px",color:T.text,fontSize:13,resize:"vertical",outline:"none",boxSizing:"border-box"}}/>
+          </div>
+        </div>
+      )}
+
+      {tab==="expansion"&&(
+        <div style={{overflowX:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+            <thead><tr style={{borderBottom:`1px solid ${T.border}`}}>
+              {["Phase","Timeline","Qty","Cumul.","Pen %","HW Rev","SaaS Rev"].map(h=>(
+                <th key={h} style={{color:T.textDim,fontSize:10,fontWeight:600,textAlign:"left",
+                  padding:"7px 9px",textTransform:"uppercase",letterSpacing:"0.05em"}}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {(()=>{let c=0;return(acc.expansionPlan||[]).map((ph,i)=>{
+                c+=Number(ph.qty)||0;const p=pct(c,acc.sam);
+                return(
+                  <tr key={i} style={{borderBottom:`1px solid ${T.border2}`}}>
+                    <td style={{padding:"8px 9px",color:T.textMuted}}>{ph.phase}</td>
+                    <td style={{padding:"8px 9px",color:T.textDim}}>{ph.timeline}</td>
+                    <td style={{padding:"8px 9px"}}>
+                      <InlineEdit value={Number(ph.qty)||0} T={T} color={T.text}
+                        onSave={v=>{const ep=acc.expansionPlan.map((p2,j)=>j===i?{...p2,qty:v}:p2);onUpdate({...acc,expansionPlan:ep});}}/>
+                    </td>
+                    <td style={{padding:"8px 9px",color:T.textMuted,fontFamily:"monospace"}}>{c}</td>
+                    <td style={{padding:"8px 9px",color:"#f59e0b",fontFamily:"monospace"}}>{p}%</td>
+                    <td style={{padding:"8px 9px",color:"#10b981",fontFamily:"monospace"}}>{fmt((Number(ph.qty)||0)*acc.hwAsp)}</td>
+                    <td style={{padding:"8px 9px",color:"#6366f1",fontFamily:"monospace"}}>{fmt((Number(ph.qty)||0)*acc.saasPerUnit)}</td>
+                  </tr>
+                );
+              });})()}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab==="milestones"&&(
+        <div>
+          {(acc.milestones||[]).map((m,i)=>{
+            const days=daysUntil(m.date);
+            const urg=days<0?"#ef4444":days<14?"#f59e0b":days<30?"#3b82f6":T.textDim;
+            return(
+              <div key={i} style={{display:"flex",alignItems:"center",gap:12,background:T.surface,
+                border:`1px solid ${urg}33`,borderLeft:`3px solid ${urg}`,borderRadius:8,padding:"11px 13px",marginBottom:9}}>
+                <div style={{flex:1}}>
+                  <div style={{color:T.text,fontSize:13,fontWeight:600}}>{m.label}</div>
+                  <div style={{color:T.textDim,fontSize:11,marginTop:2}}>{m.date}</div>
+                </div>
+                <div style={{color:urg,fontWeight:700,fontSize:14,fontFamily:"monospace"}}>
+                  {days<0?`${Math.abs(days)}d overdue`:days===0?"Today!`":`${days}d`}
+                </div>
+              </div>
+            );
+          })}
+          <button onClick={()=>{
+            const label=window.prompt("Milestone label?");if(!label)return;
+            const date=window.prompt("Date (YYYY-MM-DD)?");if(!date)return;
+            onUpdate({...acc,milestones:[...(acc.milestones||[]),{label,date}]});
+          }} style={{width:"100%",padding:"8px",background:"none",border:`1px dashed ${T.border}`,
+            borderRadius:8,color:T.textDim,fontSize:12,cursor:"pointer",marginTop:4}}>
+            + Add Milestone
+          </button>
+        </div>
+      )}
+
+      {tab==="ai"&&<AIAdvisor account={acc} T={T}/>}
+    </div>
+  );
+}
+
+// ── SUMMARY VIEW ──────────────────────────────────────────────────────────────
+function SummaryView({accounts,T}){
+  const totalUp=accounts.reduce((s,a)=>s+calcUpside(a).total,0);
+  return(
+    <div style={{padding:"20px 22px",overflowY:"auto",flex:1}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:10,marginBottom:22}}>
+        {DEAL_STAGES.map(stage=>{
+          const sm=STAGE_META[stage];
+          const accs=accounts.filter(a=>a.stage===stage);
+          const upside=accs.reduce((s,a)=>s+calcUpside(a).total,0);
+          return(
+            <div key={stage} style={{background:T.surface,border:`1px solid ${sm.color}33`,borderRadius:12,padding:"13px 15px"}}>
+              <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:8}}>
+                <div style={{width:7,height:7,background:sm.color,borderRadius:"50%"}}/>
+                <span style={{color:sm.color,fontWeight:700,fontSize:12}}>{stage}</span>
+                <span style={{background:sm.color+"33",color:sm.color,borderRadius:10,padding:"1px 6px",fontSize:10,fontWeight:700}}>{accs.length}</span>
+              </div>
+              <div style={{color:T.text,fontWeight:800,fontSize:17,fontFamily:"monospace",transition:"all 0.3s"}}>{fmt(upside)}</div>
+              <div style={{color:T.textDim,fontSize:10,marginTop:2}}>total upside</div>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{background:T.surface,border:`1px solid ${T.border}`,borderRadius:12,overflow:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",minWidth:700}}>
+          <thead><tr style={{background:T.bg}}>
+            {["Account","Stage","SAM","Installed","Pen %","Target","HW Upside","SaaS Upside","Total Upside"].map(h=>(
+              <th key={h} style={{color:T.textDim,fontSize:10,fontWeight:600,textAlign:"left",
+                padding:"9px 11px",textTransform:"uppercase",letterSpacing:"0.05em",whiteSpace:"nowrap"}}>{h}</th>
+            ))}
+          </tr></thead>
+          <tbody>
+            {accounts.map(acc=>{
+              const sm=STAGE_META[acc.stage]||STAGE_META.Lead;
+              const upside=calcUpside(acc);const curPen=pct(acc.installedBase,acc.sam);const ps=penLabel(curPen);
+              return(
+                <tr key={acc.id} style={{borderTop:`1px solid ${T.border2}`}}>
+                  <td style={{padding:"9px 11px",color:T.text,fontWeight:600,fontSize:12}}>{acc.name}</td>
+                  <td style={{padding:"9px 11px"}}><span style={{background:sm.color+"22",color:sm.color,borderRadius:4,padding:"2px 8px",fontSize:10,fontWeight:700}}>{acc.stage}</span></td>
+                  <td style={{padding:"9px 11px",color:T.textMuted,fontFamily:"monospace",fontSize:12}}>{acc.sam||0}</td>
+                  <td style={{padding:"9px 11px",color:"#3b82f6",fontFamily:"monospace",fontSize:12}}>{acc.installedBase||0}</td>
+                  <td style={{padding:"9px 11px",color:ps.color,fontFamily:"monospace",fontWeight:700,fontSize:12}}>{curPen}%</td>
+                  <td style={{padding:"9px 11px",color:T.textMuted,fontFamily:"monospace",fontSize:12}}>{acc.targetQty||0}</td>
+                  <td style={{padding:"9px 11px",color:"#10b981",fontFamily:"monospace",fontSize:12,transition:"all 0.3s"}}>{fmt(upside.hwUpside)}</td>
+                  <td style={{padding:"9px 11px",color:"#6366f1",fontFamily:"monospace",fontSize:12,transition:"all 0.3s"}}>{fmt(upside.saasUpside)}</td>
+                  <td style={{padding:"9px 11px",color:"#f59e0b",fontFamily:"monospace",fontWeight:700,fontSize:13,transition:"all 0.3s"}}>{fmt(upside.total)}</td>
+                </tr>
+              );
+            })}
+            <tr style={{borderTop:`2px solid ${T.border}`,background:T.bg}}>
+              <td colSpan={6} style={{padding:"9px 11px",color:T.textDim,fontSize:11,fontWeight:600}}>TOTAL</td>
+              <td style={{padding:"9px 11px",color:"#10b981",fontFamily:"monospace",fontWeight:700,fontSize:13}}>{fmt(accounts.reduce((s,a)=>s+calcUpside(a).hwUpside,0))}</td>
+              <td style={{padding:"9px 11px",color:"#6366f1",fontFamily:"monospace",fontWeight:700,fontSize:13}}>{fmt(accounts.reduce((s,a)=>s+calcUpside(a).saasUpside,0))}</td>
+              <td style={{padding:"9px 11px",color:"#f59e0b",fontFamily:"monospace",fontWeight:800,fontSize:15,transition:"all 0.3s"}}>{fmt(totalUp)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── INTEL COMPONENTS ──────────────────────────────────────────────────────────
+function ArticleCard({article,sectorColor,T}){
+  const[expanded,setExpanded]=useState(false);
+  return(
+    <div style={{background:T.surface,border:`1px solid ${sectorColor}22`,borderLeft:`3px solid ${sectorColor}`,
+      borderRadius:10,padding:"13px 15px",marginBottom:10}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+        <div style={{flex:1}}>
+          <div style={{color:T.text,fontWeight:700,fontSize:13,marginBottom:4,lineHeight:1.4}}>{article.title}</div>
+          <div style={{display:"flex",gap:7,alignItems:"center",flexWrap:"wrap"}}>
+            <span style={{color:T.textDim,fontSize:11}}>{article.source} · {article.date}</span>
+            <span style={{background:RELEVANCE_COLOR[article.relevance]+"22",color:RELEVANCE_COLOR[article.relevance],
+              borderRadius:4,padding:"1px 7px",fontSize:10,fontWeight:700}}>{article.relevance}</span>
+            {article.tags.map(t=>(
+              <span key={t} style={{background:T.bg,color:T.textDim,borderRadius:4,padding:"1px 7px",
+                fontSize:10,border:`1px solid ${T.border}`}}>{t}</span>
+            ))}
+          </div>
+        </div>
+        <button onClick={()=>setExpanded(!expanded)}
+          style={{background:"none",border:"none",color:T.textDim,fontSize:15,cursor:"pointer",marginLeft:8,flexShrink:0}}>
+          {expanded?"▲":"▼"}
+        </button>
+      </div>
+      <div style={{color:T.textDim,fontSize:12,lineHeight:1.6}}>{article.summary}</div>
+      {expanded&&(
+        <div style={{marginTop:12,paddingTop:12,borderTop:`1px solid ${T.border2}`}}>
+          <div style={{background:T.bg,borderRadius:8,padding:"10px 13px",marginBottom:10}}>
+            <div style={{color:"#3b82f6",fontSize:10,fontWeight:600,textTransform:"uppercase",
+              letterSpacing:"0.06em",marginBottom:5}}>💡 FIG Strategic Insight</div>
+            <div style={{color:T.textMuted,fontSize:12,lineHeight:1.7}}>{article.insight}</div>
+          </div>
+          <a href={article.url} target="_blank" rel="noopener noreferrer"
+            style={{color:"#3b82f6",fontSize:11,textDecoration:"none"}}>→ Read source ↗</a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function IntelAIPanel({sector,articles,T}){
+  const[loading,setLoading]=useState(false);
+  const[result,setResult]=useState("");
+  const[mode,setMode]=useState("strategy");
+  const modes={strategy:"Market Entry Strategy",risk:"Risk Assessment",action:"30-Day Actions"};
+  const buildPrompt=()=>{
+    const art=articles.map(a=>`- ${a.title}: ${a.summary}`).join("\n");
+    const base=`You are a senior analyst advising FIG (Japanese industrial automation: drones, AGV, semiconductor backend) entering India.\nSector: ${sector}\nIntelligence:\n${art}\n\n`;
+    if(mode==="strategy")return base+`India market entry strategy for FIG in ${sector}: (1) top 2 target customer segments, (2) go-to-market approach, (3) differentiators vs Chinese players, (4) first traction timeline. Under 250 words, numbered.`;
+    if(mode==="risk")return base+`Top 3 market risks for FIG in ${sector} in India. Name, impact, mitigation for each. Plus 1 geopolitical wildcard. Under 200 words.`;
+    return base+`5 specific actions FIG's India team should take in 30 days for ${sector}: who to contact, events, policies. Each under 40 words.`;
+  };
+  const ask=async()=>{
+    setLoading(true);setResult("");
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,
+          messages:[{role:"user",content:buildPrompt()}]})});
+      const data=await res.json();
+      setResult(data.content?.map(b=>b.text||"").join("\n")||"No response");
+    }catch(e){setResult("Error: "+e.message);}
+    setLoading(false);
+  };
+  return(
+    <div style={{background:T.bg,border:`1px solid ${T.border}`,borderRadius:10,padding:"15px 17px",marginTop:12}}>
+      <div style={{color:T.textDim,fontSize:11,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:10}}>🤖 AI Analysis</div>
+      <div style={{display:"flex",gap:5,marginBottom:11,flexWrap:"wrap"}}>
+        {Object.entries(modes).map(([k,v])=>(
+          <button key={k} onClick={()=>{setMode(k);setResult("");}}
+            style={{padding:"5px 11px",borderRadius:6,border:`1px solid ${mode===k?"#3b82f6":T.border}`,
+              background:mode===k?"#1e3a5f":"transparent",color:mode===k?"#3b82f6":T.textDim,
+              fontSize:11,fontWeight:600,cursor:"pointer"}}>{v}</button>
+        ))}
+      </div>
+      <button onClick={ask} disabled={loading}
+        style={{width:"100%",padding:"9px",background:loading?"transparent":"linear-gradient(135deg,#3b82f6,#6366f1)",
+          border:`1px solid ${loading?T.border:"transparent"}`,borderRadius:8,
+          color:loading?T.textDim:"white",fontSize:13,fontWeight:700,cursor:loading?"not-allowed":"pointer",marginBottom:11}}>
+        {loading?"Analyzing…":`Run: ${modes[mode]} ↗`}
+      </button>
+      {result&&(
+        <div style={{background:T.surface,border:`1px solid ${T.border}`,borderRadius:8,padding:"13px 15px",
+          color:T.textMuted,fontSize:13,lineHeight:1.8,whiteSpace:"pre-wrap"}}>{result}</div>
+      )}
+    </div>
+  );
+}
+
+function IntelView({T}){
+  const[activeSector,setActiveSector]=useState("drone");
+  const[showAI,setShowAI]=useState(false);
+  const[showGlobal,setShowGlobal]=useState(false);
+  const[globalMode,setGlobalMode]=useState("opportunity");
+  const[globalLoading,setGlobalLoading]=useState(false);
+  const[globalResult,setGlobalResult]=useState("");
+  const d=INTEL_DATA[activeSector];
+  const globalModes={opportunity:"Top Opportunities",risk:"Geopolitical Risk Map",roadmap:"6-Month Roadmap"};
+
+  const runGlobal=async()=>{
+    setGlobalLoading(true);setGlobalResult("");
+    const allArt=Object.values(INTEL_DATA).flatMap(d=>d.articles)
+      .map(a=>`[${a.tags.join("/")}] ${a.title}: ${a.summary}`).join("\n");
+    const prompts={
+      opportunity:`Advising FIG (Japanese: drones, AGV, semiconductor backend) entering India 2026.\nIntelligence:\n${allArt}\nTop 3 opportunities for FIG, ranked by: market readiness, Japan-India diplomatic tailwind, competitive window. Name, why now, first customer type, success metric for each. Under 280 words.`,
+      risk:`Geopolitical risk analyst for FIG entering India.\nIntelligence:\n${allArt}\nRisk map: (1) geopolitical for Japanese companies, (2) infrastructure reliability, (3) Chinese competitor risk, (4) regulatory risk. Severity/probability/mitigation for each. Under 220 words.`,
+      roadmap:`FIG India strategy director. Intelligence:\n${allArt}\n6-month roadmap (Month 1-2, 3-4, 5-6): milestones, stakeholders, events, partnerships, first pilot goal. Specific to Indian automation/drone/semiconductor context. Under 280 words.`,
+    };
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,
+          messages:[{role:"user",content:prompts[globalMode]}]})});
+      const data=await res.json();
+      setGlobalResult(data.content?.map(b=>b.text||"").join("\n")||"No response");
+    }catch(e){setGlobalResult("Error: "+e.message);}
+    setGlobalLoading(false);
+  };
+
+  return(
+    <div style={{display:"flex",flex:1,overflow:"hidden"}}>
+      {/* Sector icon sidebar */}
+      <div style={{width:52,flexShrink:0,borderRight:`1px solid ${T.border}`,display:"flex",
+        flexDirection:"column",alignItems:"center",paddingTop:14,gap:7,background:T.surface}}>
+        {Object.entries(INTEL_DATA).map(([k,d2])=>(
+          <button key={k} onClick={()=>{setActiveSector(k);setShowGlobal(false);setShowAI(false);}} title={d2.label}
+            style={{width:38,height:38,borderRadius:9,
+              border:`1px solid ${activeSector===k&&!showGlobal?d2.color:T.border}`,
+              background:activeSector===k&&!showGlobal?d2.color+"22":"transparent",
+              fontSize:17,cursor:"pointer"}}>
+            {d2.icon}
+          </button>
+        ))}
+        <div style={{marginTop:8,borderTop:`1px solid ${T.border}`,paddingTop:8,width:"100%",display:"flex",justifyContent:"center"}}>
+          <button onClick={()=>{setShowGlobal(!showGlobal);setGlobalResult("");}} title="Cross-Sector AI"
+            style={{width:38,height:38,borderRadius:9,border:`1px solid ${showGlobal?"#6366f1":T.border}`,
+              background:showGlobal?"#6366f122":"transparent",fontSize:17,cursor:"pointer"}}>🤖</button>
+        </div>
+      </div>
+
+      {/* Intel content */}
+      <div style={{flex:1,overflowY:"auto",padding:"18px 22px"}}>
+        {showGlobal?(
+          <div>
+            <div style={{color:T.text,fontWeight:700,fontSize:16,marginBottom:4}}>Cross-Sector AI — FIG India Strategy</div>
+            <div style={{color:T.textDim,fontSize:12,marginBottom:16}}>Synthesizes: Drone · AGV · Semiconductor · Geopolitical</div>
+            <div style={{display:"flex",gap:7,marginBottom:14,flexWrap:"wrap"}}>
+              {Object.entries(globalModes).map(([k,v])=>(
+                <button key={k} onClick={()=>{setGlobalMode(k);setGlobalResult("");}}
+                  style={{padding:"6px 14px",borderRadius:7,
+                    border:`1px solid ${globalMode===k?"#6366f1":T.border}`,
+                    background:globalMode===k?"#6366f122":"transparent",
+                    color:globalMode===k?"#a78bfa":T.textDim,
+                    fontSize:12,fontWeight:600,cursor:"pointer"}}>{v}</button>
+              ))}
+            </div>
+            <button onClick={runGlobal} disabled={globalLoading}
+              style={{width:"100%",padding:"11px",marginBottom:14,
+                background:globalLoading?"transparent":"linear-gradient(135deg,#6366f1,#a855f7)",
+                border:`1px solid ${globalLoading?T.border:"transparent"}`,borderRadius:8,
+                color:globalLoading?T.textDim:"white",fontSize:14,fontWeight:700,cursor:globalLoading?"not-allowed":"pointer"}}>
+              {globalLoading?"Analyzing all sectors…":`▶ Run: ${globalModes[globalMode]}`}
+            </button>
+            {globalResult&&(
+              <div style={{background:T.surface,border:"1px solid #6366f133",borderLeft:"3px solid #6366f1",
+                borderRadius:10,padding:"15px 17px",color:T.textMuted,fontSize:13,lineHeight:1.85,whiteSpace:"pre-wrap"}}>
+                {globalResult}
+              </div>
+            )}
+          </div>
+        ):(
+          <div>
+            <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
+              <div style={{width:34,height:34,background:d.color+"22",border:`1px solid ${d.color}44`,
+                borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>{d.icon}</div>
+              <div>
+                <div style={{color:T.text,fontWeight:700,fontSize:15}}>{d.label}</div>
+                <div style={{color:T.textDim,fontSize:12,marginTop:1}}>{d.summary}</div>
+              </div>
+            </div>
+            <div style={{background:T.surface2,border:`1px solid ${T.border}`,borderRadius:7,
+              padding:"6px 12px",marginBottom:14,display:"flex",alignItems:"center",gap:8}}>
+              <span style={{fontSize:12}}>🔄</span>
+              <span style={{color:T.textFaint,fontSize:11}}>{d.refreshNote}</span>
+            </div>
+            {d.articles.map((a,i)=><ArticleCard key={i} article={a} sectorColor={d.color} T={T}/>)}
+            <button onClick={()=>setShowAI(!showAI)}
+              style={{width:"100%",padding:"8px",background:showAI?T.surface2:"transparent",
+                border:`1px solid ${showAI?"#3b82f6":T.border}`,borderRadius:8,
+                color:showAI?"#3b82f6":T.textDim,fontSize:12,fontWeight:600,cursor:"pointer",marginTop:4}}>
+              {showAI?"▲ Hide AI Analysis":"▼ Open AI Analysis for this sector"}
+            </button>
+            {showAI&&<IntelAIPanel sector={d.label} articles={d.articles} T={T}/>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── ROOT APP ─────────────────────────────────────────────────────────────────
+function App(){
+  const[themeName,setThemeName]=useState(()=>localStorage.getItem("portal_theme")||"dark");
+  const T=THEMES[themeName];
+
+  const[accounts,setAccounts]=useState(()=>{
+    try{const s=localStorage.getItem("sam_v3");return s?JSON.parse(s):INITIAL_ACCOUNTS;}
+    catch{return INITIAL_ACCOUNTS;}
+  });
+  const[selected,setSelected]=useState(accounts[0]);
+  const[module,setModule]=useState("pipeline");
+  const[pipeView,setPipeView]=useState("accounts");
+
+  useEffect(()=>{
+    try{localStorage.setItem("sam_v3",JSON.stringify(accounts));}catch{}
+    if(selected)setSelected(accounts.find(a=>a.id===selected.id)||accounts[0]);
+  },[accounts]);
+  useEffect(()=>{localStorage.setItem("portal_theme",themeName);},[themeName]);
+
+  const updateAccount=useCallback((updated)=>{
+    setAccounts(prev=>prev.map(a=>a.id===updated.id?updated:a));
+    setSelected(updated);
+  },[]);
+
+  const addAccount=()=>{
+    const fresh={id:Date.now(),name:"New Account",industry:"Logistics",region:"India",owner:"",
+      contact:"",stage:"Lead",strategicNotes:"",sam:0,fleetType:"Trucks",annualGrowth:8,
+      replacementCycle:5,installedBase:0,currentOrder:0,targetQty:0,hwAsp:0,saasPerUnit:0,
+      expansionPlan:[],solutions:[],milestones:[]};
+    setAccounts(prev=>[...prev,fresh]);setSelected(fresh);setModule("pipeline");setPipeView("accounts");
+  };
+
+  const isPipeline=module==="pipeline";
+
+  return(
+    <div style={{display:"flex",flexDirection:"column",height:"100vh",background:T.bg,
+      color:T.text,fontFamily:"'Segoe UI',system-ui,sans-serif",transition:"background 0.25s,color 0.25s"}}>
+
+      {/* TOP BAR */}
+      <div style={{background:T.headerBg,borderBottom:`1px solid ${T.border}`,display:"flex",
+        alignItems:"stretch",flexShrink:0,height:52}}>
+
+        {/* Logo */}
+        <div style={{display:"flex",alignItems:"center",gap:10,padding:"0 18px",
+          borderRight:`1px solid ${T.border}`,minWidth:230}}>
+          <div style={{width:28,height:28,background:"linear-gradient(135deg,#3b82f6,#6366f1)",
+            borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}>⚡</div>
+          <div>
+            <div style={{fontWeight:800,fontSize:13,color:T.text,lineHeight:1.15}}>
+              {isPipeline?"IFT SAM Pipeline":"FIG India Intelligence"}
+            </div>
+            <div style={{fontSize:10,color:T.textDim,lineHeight:1.15}}>
+              {isPipeline?"InfoTrack Fleet Technology":"FIG Market Intelligence Portal"}
+            </div>
+          </div>
+        </div>
+
+        {/* Module tabs */}
+        <div style={{display:"flex",alignItems:"stretch"}}>
+          {[{key:"pipeline",label:"SAM Pipeline",sub:"IFT",icon:"📊"},
+            {key:"intel",label:"India Intelligence",sub:"FIG",icon:"🌏"}].map(({key,label,sub,icon})=>(
+            <button key={key} onClick={()=>setModule(key)}
+              style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
+                padding:"0 20px",background:module===key?T.surface2:"transparent",border:"none",
+                borderBottom:module===key?"2px solid #3b82f6":"2px solid transparent",cursor:"pointer",gap:2}}>
+              <span style={{fontSize:12,color:module===key?"#3b82f6":T.textDim,fontWeight:700}}>{icon} {label}</span>
+              <span style={{fontSize:9,color:module===key?"#3b82f6":T.textFaint,fontWeight:600,letterSpacing:"0.06em"}}>{sub}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Pipeline sub-controls */}
+        {isPipeline&&(
+          <div style={{display:"flex",alignItems:"center",gap:5,padding:"0 12px",borderLeft:`1px solid ${T.border}`}}>
+            {[["accounts","Accounts"],["summary","Summary"]].map(([v,label])=>(
+              <button key={v} onClick={()=>setPipeView(v)}
+                style={{padding:"5px 13px",borderRadius:6,border:"none",cursor:"pointer",fontSize:11,fontWeight:600,
+                  background:pipeView===v?T.surface2:"transparent",color:pipeView===v?"#3b82f6":T.textDim}}>
+                {label}
+              </button>
+            ))}
+            <button onClick={addAccount}
+              style={{marginLeft:5,background:"linear-gradient(135deg,#3b82f6,#6366f1)",border:"none",
+                borderRadius:7,color:"white",padding:"6px 13px",fontSize:11,fontWeight:700,cursor:"pointer"}}>
+              + Account
+            </button>
+          </div>
+        )}
+
+        <div style={{flex:1}}/>
+
+        {/* Right controls */}
+        <div style={{display:"flex",alignItems:"center",gap:10,padding:"0 16px"}}>
+          <span style={{color:T.textFaint,fontSize:10}}>
+            🔄 {new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})}
+          </span>
+          <button onClick={()=>setThemeName(n=>n==="dark"?"light":"dark")}
+            style={{display:"flex",alignItems:"center",gap:5,padding:"5px 12px",borderRadius:20,
+              border:`1px solid ${T.border}`,background:T.surface2,cursor:"pointer",
+              color:T.textMuted,fontSize:12,fontWeight:600,transition:"all 0.2s"}}>
+            <span>{themeName==="dark"?"☀️":"🌙"}</span>
+            <span>{themeName==="dark"?"Light":"Dark"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* PIPELINE MODULE */}
+      {isPipeline&&(
+        <>
+          <LiveKPIBar accounts={accounts} T={T}/>
+          {pipeView==="summary"?(
+            <SummaryView accounts={accounts} T={T}/>
+          ):(
+            <div style={{flex:1,display:"flex",overflow:"hidden"}}>
+              <div style={{width:252,flexShrink:0,borderRight:`1px solid ${T.border}`,overflowY:"auto",padding:"11px",background:T.surface}}>
+                {accounts.map(acc=>(
+                  <SideCard key={acc.id} acc={acc} selected={selected&&selected.id===acc.id} T={T}
+                    onClick={()=>setSelected(acc)}/>
+                ))}
+              </div>
+              <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden",background:T.bg}}>
+                {selected?(
+                  <>
+                    <AccountDetail
+                      acc={accounts.find(a=>a.id===selected.id)||selected}
+                      onUpdate={updateAccount} T={T}/>
+                    <div style={{padding:"0 22px 12px",borderTop:`1px solid ${T.border2}`,flexShrink:0}}>
+                      <button onClick={()=>{
+                        if(!window.confirm("Delete this account?"))return;
+                        const n=accounts.filter(a=>a.id!==selected.id);
+                        setAccounts(n);setSelected(n[0]||null);
+                      }} style={{background:"none",border:"1px solid #ef444433",borderRadius:7,
+                        color:"#ef4444",padding:"5px 13px",fontSize:11,cursor:"pointer"}}>
+                        Delete account
+                      </button>
+                    </div>
+                  </>
+                ):(
+                  <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
+                    flex:1,color:T.textFaint,gap:8}}>
+                    <div style={{fontSize:32}}>📊</div>
+                    <div style={{fontSize:13}}>Select an account</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* INTELLIGENCE MODULE */}
+      {!isPipeline&&(
+        <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+          <div style={{background:T.surface,borderBottom:`1px solid ${T.border}`,
+            padding:"8px 22px",display:"flex",gap:20,flexWrap:"wrap",flexShrink:0}}>
+            {[{label:"Drone CAGR",value:"24.4%",color:"#3b82f6"},
+              {label:"AGV Market '32",value:"$4.7B",color:"#10b981"},
+              {label:"JP→IN FDI",value:"$62.6B",color:"#f59e0b"},
+              {label:"India Infra CapEx",value:"₹11.1T",color:"#a855f7"}].map(({label,value,color})=>(
+              <div key={label}>
+                <div style={{color:T.textFaint,fontSize:9,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.06em"}}>{label}</div>
+                <div style={{color,fontWeight:800,fontSize:14,fontFamily:"monospace"}}>{value}</div>
+              </div>
+            ))}
+          </div>
+          <IntelView T={T}/>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
